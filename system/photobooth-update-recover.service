@@ -5,7 +5,8 @@ Before=photobooth.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /home/admin/photobooth/system/photobooth-update.py --recover
+# The copy outside the app's folder: after a power cut mid-update, the one inside may be half-written.
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/snapbox-update --recover
 
 [Install]
 WantedBy=multi-user.target

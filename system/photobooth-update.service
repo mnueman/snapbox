@@ -3,5 +3,7 @@ Description=Update the photobooth app from GitHub (rolls back if the new version
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /home/admin/photobooth/system/photobooth-update.py
+# The copy install.sh keeps outside the app's folder (an update rewrites that folder). -I: nothing
+# but Python's own modules is ever loaded into it.
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/snapbox-update
 TimeoutStartSec=15min
