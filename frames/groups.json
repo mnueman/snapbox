@@ -1,10 +1,15 @@
 {
   "about": "How DESIGNS (on the booth and the phone page) groups and orders designs. 'order': the groups, first to last. 'names': the start of a design's name (before the colon) or a gift's collection folder -> its group. 'designs': single shared designs by file (path inside frames/, no .png). Shared designs in neither are in 'other'. A design's own JSON can say \"group\": \"...\" and that wins.",
-  "order": ["BLANK", "FUN", "ACTIVITIES", "HAWAII", "WEDDING", "COUPLE", "COLLAGE", "ARMY"],
+  "order": ["BLANK", "FUN", "ACTIVITIES", "HAWAII", "WEDDING", "COUPLE", "COLLAGE", "ARMY",
+            "MYIAHLAND", "MYIAHLAND ART", "MYIAH ART", "CREATIVE BLUEPRINT", "M IS FOR MAGICIAN",
+            "HER ART", "HER PORTRAITS", "Y2K MYIAHLAND",
+            "BOLD", "DRAWN STYLE", "ABSTRACT", "BAKED IN", "ARTIST DESK"],
   "other": "FUN",
   "names": {
     "GOLF": "ACTIVITIES", "YOGA": "ACTIVITIES", "BEACH": "ACTIVITIES", "HIKING": "ACTIVITIES",
-    "HAWAII": "HAWAII", "ARMY": "ARMY", "WEDDING": "WEDDING", "THE ATKINSONS": "WEDDING"
+    "HAWAII": "HAWAII", "ARMY": "ARMY", "WEDDING": "WEDDING", "THE ATKINSONS": "WEDDING",
+    "MYIAHLAND V2": "MYIAHLAND", "CREATIVE BLUEPRINT BUSINESS": "CREATIVE BLUEPRINT",
+    "CREATIVE BLUEPRINT BUSINESS V2": "CREATIVE BLUEPRINT"
   },
   "designs": {
     "frame1": "BLANK", "frame2": "BLANK", "frame3": "BLANK", "frame4": "BLANK", "frame5": "BLANK",
