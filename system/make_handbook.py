@@ -170,6 +170,21 @@ PAGES = [
               "until you choose Delete forever or Empty trash. Designs that came with the booth "
               "cannot be deleted."),
     ]),
+    ("Design a strip in Illustrator", [
+        ("p", "Use Illustrator, Photoshop or another design app? Start from a photo strip template, "
+              "with 3 or 4 photos."),
+        ("steps", [
+            "Open the phone page on your phone or computer and scroll to Design it yourself.",
+            "Tap Download templates. The full steps are in there too, as a PDF.",
+            "Design on a new layer below the guide. Backgrounds can run behind the photo boxes: the "
+            "booth cuts them out.",
+            "Hide the guide layer and export a PNG, 1200 x 3600 pixels.",
+            "Back on the phone page, tap Upload 3-photo strip or Upload 4-photo strip, whichever "
+            "template you used, and pick the PNG.",
+            "Check the picture, type a name and tap Add to the booth.",
+        ]),
+        ("note", "If it says Not added, it tells you why. Fix that in your file and upload it again."),
+    ]),
     ("Settings, WiFi and updates", [
         ("p", "Tap MENU. The arrows change a setting; changes are saved by themselves. DONE closes it."),
         ("table", [

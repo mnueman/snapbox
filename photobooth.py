@@ -19,6 +19,7 @@ import tempfile
 import threading
 import traceback
 import urllib.parse
+import zipfile
 
 from gpiozero import Button, InputDevice
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
@@ -3722,16 +3723,145 @@ def _is_upload(path):
     return UPLOAD_DIR in path.parents
 
 
+# ---- Strips made from a template (web/templates/, made by system/make_templates.py) -----------
+# The phone page hands out the templates and says which one a picture was made from, so the booth
+# knows where its photo boxes are and cuts them out itself: a flat export from Illustrator, with
+# nothing see-through in it, is fine.
+TEMPLATE_DIR = WEB_DIR / "templates"
+TEMPLATE_TYPES = {".svg": "image/svg+xml", ".png": "image/png", ".pdf": "application/pdf",
+                  ".psd": "image/vnd.adobe.photoshop"}
+TEMPLATE_MAX_SCALE = 2500 / 1200   # a bigger export is shrunk; past this it would fill the memory
+
+
+def _template_files():
+    """What the page gives out, by name."""
+    return {f.name: f for f in sorted(TEMPLATE_DIR.glob("snapbox-*")) if f.suffix in TEMPLATE_TYPES}
+
+
+def _template_zip():
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, path in _template_files().items():
+            z.write(path, f"snapbox-templates/{name}")
+    return buf.getvalue()
+
+
+def _guide_showing(art, info):
+    """True if the template's pink safe line is still in the picture: pink along most of the
+    line and not beside it (so a pink background is fine)."""
+    safe, pink = info["safe"], np.array(info["guide"])
+    px = np.asarray(art.convert("RGB")).astype(np.int16)
+    h, w = px.shape[:2]
+
+    def share(lines):   # how much of these rows is pink; a pixel either side forgives resizing
+        near = np.abs(lines - pink).max(axis=-1) < 48
+        return near.any(axis=0).mean()
+
+    hits = 0
+    for line, beside in ((px[:, safe - 2:safe + 2].swapaxes(0, 1), px[:, safe + 12:safe + 14].swapaxes(0, 1)),
+                         (px[:, w - safe - 2:w - safe + 2].swapaxes(0, 1), px[:, w - safe - 14:w - safe - 12].swapaxes(0, 1)),
+                         (px[safe - 2:safe + 2], px[safe + 12:safe + 14]),
+                         (px[h - safe - 2:h - safe + 2], px[h - safe - 14:h - safe - 12])):
+        hits += share(line) > 0.7 and share(beside) < 0.3
+    return hits >= 2
+
+
+def _stray_boxes(art, slots):
+    """Photo-sized see-through boxes in the picture that aren't where the template's boxes are:
+    it was made from the other template, or its boxes were moved."""
+    w, h = art.size
+    stray = []
+    for x0, y0, x1, y1, pixels in _clear_areas(np.asarray(art.getchannel("A")) < 16):
+        bw, bh = x1 - x0, y1 - y0
+        if (bw < 400 or bh < 250 or pixels < 0.9 * bw * bh
+                or x0 == 0 or y0 == 0 or x1 == w or y1 == h):
+            continue   # decoration, or a clear background or margin (printed white)
+        for x, y, sw, sh in slots:
+            both = max(0, min(x1, x + sw) - max(x0, x)) * max(0, min(y1, y + sh) - max(y0, y))
+            if both > 0.9 * min(bw * bh, sw * sh) or both > 0.5 * (bw * bh + sw * sh - both):
+                break
+        else:
+            stray.append((x0, y0, bw, bh))
+    return stray
+
+
+def _template_art(raw, which):
+    """A picture made from one of the page's templates, ready to use: (the design with its photo
+    boxes cut out, the boxes, what was changed). Raises UploadError with the reason if it can't be."""
+    try:
+        info = json.loads((TEMPLATE_DIR / "templates.json").read_text())
+        slots, (w, h) = info["templates"][which]["slots"], info["templates"][which]["size"]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise UploadError("The booth doesn't know that template. Reload this page and try again.")
+    if not raw.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")):
+        raise UploadError("That isn't a PNG picture. The booth can't open Illustrator, Photoshop, SVG or PDF "
+                          "files: export the design as a PNG and upload that.")
+    try:
+        with Image.open(io.BytesIO(raw)) as im:
+            iw, ih = im.size   # checked before any of it is unpacked
+            if abs(iw / ih - w / h) > 0.01 * w / h:
+                raise UploadError(f"The picture is {iw} x {ih}, which isn't the shape of a strip. Export the whole "
+                                  f"artboard ({w} x {h}): in Illustrator, tick Use Artboards.")
+            if iw < w * 0.99:
+                raise UploadError(f"The picture is {iw} x {ih}, too small to print sharp. Export it at {w} x {h}: "
+                                  "in Illustrator, Resolution: Screen (72 ppi).")
+            if iw > w * TEMPLATE_MAX_SCALE:
+                raise UploadError(f"The picture is {iw} x {ih}, too big for the booth. Export it at {w} x {h}: "
+                                  "in Illustrator, Resolution: Screen (72 ppi).")
+            clear = im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info
+            art = im.convert("RGBA") if clear else im.convert("RGB").convert("RGBA")
+    except UploadError:
+        raise
+    except Exception:
+        raise UploadError("The booth couldn't open the picture. Export it again as a PNG.")
+    changed = []
+    if art.size != (w, h):
+        art = art.resize((w, h), Image.LANCZOS)
+        if abs(iw - w) > 12:
+            changed.append(f"Resized from {iw} x {ih}.")
+    alpha = np.asarray(art.getchannel("A"))
+    if not (alpha >= 16).any():
+        raise UploadError("The picture is empty. Is your artwork's layer showing?")
+    if _guide_showing(art, info):
+        raise UploadError("The template's guide (the pink line and grey boxes) is still showing. Hide that layer "
+                          "and export again.")
+    if _stray_boxes(art, slots):
+        raise UploadError(f"The picture has see-through photo boxes, but not where the {len(slots)}-photo template has "
+                          "them. If it was made from the other template, use that button. If you moved the boxes "
+                          "yourself, use Add my design instead.")
+    # A box that's already mostly see-through is left alone, so art laid over its edge stays.
+    # Everything see-through outside the boxes becomes white, like the paper.
+    mask = Image.new("L", (w, h), 255)
+    for x, y, sw, sh in slots:
+        inside = alpha[y:y + sh, x:x + sw]
+        mask.paste(art.getchannel("A").crop((x, y, x + sw, y + sh))
+                   if (inside < 16).mean() >= UPLOAD_MIN_CLEAR else 0, (x, y, x + sw, y + sh))
+    if (alpha[np.asarray(mask) == 255] < 250).any():
+        changed.append("See-through parts outside the photo boxes print white.")
+    paper = Image.new("RGBA", (w, h), (255, 255, 255, 255))
+    boxes = Image.new("L", (w, h), 255)
+    for x, y, sw, sh in slots:
+        boxes.paste(0, (x, y, x + sw, y + sh))
+    # On paper outside the boxes; the art's own pixels, edges and all, inside them.
+    out = Image.composite(Image.alpha_composite(paper, art), art, boxes)
+    out.putalpha(mask)
+    return out, [list(slot) for slot in slots], " ".join(changed)
+
+
 def _web_add_design(data):
     """Checks a design sent from the phone page and, if all of it is right, adds it to the booth.
     The picture alone is enough: without a JSON the booth finds the photo boxes itself. With
     "check" it only looks: the answer says what it found and nothing is saved.
+    With "template" (strip-3, strip-4) the photo boxes are that template's: see _template_art.
     Returns what to tell the phone; raises UploadError with the reason when it's turned away."""
-    global _designs_stale
     if not isinstance(data, dict):
         raise UploadError("Not understood.")
     # 1. The picture: a real PNG, exactly one of the three sizes, with see-through parts.
+    #    Made from a template, it's put right first (size, photo boxes, background).
     raw = _upload_bytes(data.get("png"), UPLOAD_MAX_PNG_BYTES, "picture")
+    if data.get("template"):
+        art, slots, changed = _template_art(raw, data["template"])
+        return _keep_design(data, art, "strip", slots, None, changed)
     if not raw.startswith(b"\x89PNG\r\n\x1a\n"):
         raise UploadError("The picture has to be a PNG file. If you picked it from your photos and it "
                           "arrived as something else, save it to Files and pick it from there.")
@@ -3746,7 +3876,8 @@ def _web_add_design(data):
                                   "1200 x 1800 (portrait sheet).")
             if im.mode not in ("RGBA", "LA", "PA") and "transparency" not in im.info:
                 raise UploadError("The picture has no see-through parts, so no photo could show. "
-                                  "Save it as a PNG with transparency (RGBA).")
+                                  "Save it as a PNG with transparency (RGBA). If you made it from one of the "
+                                  "templates, use that template's Upload button.")
             art = im.convert("RGBA")
     except UploadError:
         raise
@@ -3769,12 +3900,20 @@ def _web_add_design(data):
         slots = _upload_slots(info, art.size)
     else:
         slots = _find_slots(art)
+    return _keep_design(data, art, kind, slots, info)
+
+
+def _keep_design(data, art, kind, slots, info, changed=""):
+    """The rest of _web_add_design, once the picture and its photo boxes are known: names it, checks
+    it and saves it (or, with "check", says what it would be)."""
+    global _designs_stale
     stamp = info.get("stamp", "br") if isinstance(info, dict) else "br"
     if stamp not in ("br", "bl", "tr", "tl"):
         raise UploadError('"stamp" has to be "br", "bl", "tr" or "tl".')
     # Its name: what was typed on the phone, else the JSON's, else the file's (a phone's own
     # "IMG_0042" says nothing, so that becomes "My design").
     file_name = re.sub(r"[-_]+", " ", Path(str(data.get("file") or "")).stem).strip()
+    file_name = re.sub(r"(?i)^snapbox [34] photo strip\b", "", file_name).strip()   # the template's own name
     if re.fullmatch(r"(?i)(img|image|photo|download|file|pxl|dsc)?[ \d()]*", file_name):
         file_name = ""
     typed = data.get("name") if isinstance(data.get("name"), str) else ""
@@ -3797,7 +3936,8 @@ def _web_add_design(data):
         return {"ok": True, "checked": True, "kind": kind, "name": name, "photos": len(slots),
                 "found": info is None, "preview": _upload_preview(art, slots),
                 "message": (f"{len(slots)} photo box{'' if len(slots) == 1 else 'es'} "
-                            f"{'found' if info is None else 'in the JSON'}, filled in the order numbered.")}
+                            f"{'in the JSON' if info is not None else 'cut out' if data.get('template') else 'found'}, "
+                            f"filled in the order numbered. {changed}").strip()}
 
     # 4. Not already here, and there's room.
     mark = hashlib.sha1(art.tobytes() + json.dumps(slots).encode()).hexdigest()
@@ -4139,11 +4279,13 @@ class _WebHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # the journal is on the SD card
 
-    def _send(self, code, body, ctype, cache=False):
+    def _send(self, code, body, ctype, cache=False, save_as=None):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "max-age=600" if cache else "no-store")
+        if save_as:
+            self.send_header("Content-Disposition", f'attachment; filename="{save_as}"')
         self.end_headers()
         self.wfile.write(body)
 
@@ -4161,6 +4303,14 @@ class _WebHandler(http.server.BaseHTTPRequestHandler):
                 self._send(200, (BASE / "ui" / "fonts" / url.path[7:]).read_bytes(), "font/ttf", cache=True)
             elif url.path == "/design-prompt.txt":
                 self._send(200, (WEB_DIR / "design-prompt.txt").read_bytes(), "text/plain; charset=utf-8")
+            elif url.path == "/templates.zip":
+                self._send(200, _template_zip(), "application/zip", save_as="snapbox-templates.zip")
+            elif url.path.startswith("/templates/"):
+                path = _template_files().get(url.path[11:])   # only names on the list: never a path
+                if path is None:
+                    self._send(404, b"gone", "text/plain")
+                else:
+                    self._send(200, path.read_bytes(), TEMPLATE_TYPES[path.suffix], save_as=path.name)
             elif url.path == "/api/designs":
                 self._json(200, {"designs": _web_designs(), "layouts": LAYOUT_NAMES,
                                  "effects": _web_effects()})

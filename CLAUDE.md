@@ -83,6 +83,11 @@ git.
   only a PNG; `_find_slots` reads the photo boxes from its see-through areas (a JSON is optional). Keep
   `web/design-prompt.txt` (the spec they give an AI) true to `_find_slots` and `_web_add_design`
   whenever a design rule changes.
+- Strip templates for designers (`web/templates/`, made by `system/make_templates.py`): the page sends
+  `"template": "strip-3"` or `"strip-4"` with the picture and `_template_art` cuts the boxes out, from
+  `templates.json`. Never move a shipped template's boxes: designs already started from it would be cut in
+  the wrong place. Add a new template instead. After any change here or in `_web_add_design`, run
+  `python3 system/test_templates.py`.
 - Never delete, rename or renumber a shipped design, and never move one between `frames/` and `gifts/`:
   booths would lose it on their next update. New designs get the next free number.
 - New designs: `python3 system/test_designs.py --new` runs each through the booth's strip builder and

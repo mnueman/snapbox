@@ -246,7 +246,7 @@ Layers that keep it running:
 
 ## Handbook for the people a booth is given to
 
-`python3 system/make_handbook.py "Their Names" ~/Booth-Guide.pdf` makes a 10-page PDF in plain words:
+`python3 system/make_handbook.py "Their Names" ~/Booth-Guide.pdf` makes a 11-page PDF in plain words:
 the button, the screen, printing, photos from a phone, making their own designs, settings and updates,
 and what to do when something isn't right. Its text is in the script (`PAGES`): update it when a
 feature changes, and copy the new PDF to the booth.
@@ -311,6 +311,18 @@ reachable from the booth's own network.
   `~/my-designs/uploads/` (`sheets/` and `portrait/` inside it) and shows it under MY DESIGNS on the page
   and the booth within seconds. A name that's taken gets `-2`, `-3`; nothing is ever overwritten. That
   folder is outside `~/photobooth`, so updates never touch it.
+- **Design it yourself (Illustrator, Photoshop...).** DOWNLOAD TEMPLATES gives a zip with a 3-photo and a
+  4-photo strip, each as SVG (Illustrator, Affinity, Figma, Inkscape), layered PSD (Photoshop, Procreate)
+  and PNG, plus the steps as a PDF; each file also has its own link. All are 1200x3600 with a guide on top:
+  the photo boxes and a pink safe line, 60 px in. The designer hides the guide, exports one PNG and uploads
+  it with UPLOAD 3-PHOTO STRIP or UPLOAD 4-PHOTO STRIP. That button tells the booth which template it is, so
+  the booth cuts the photo boxes out itself: a flat export is fine. It also takes a JPG, shrinks a bigger
+  export (up to 2500x7500), and makes anything see-through outside the boxes white. A box that's already
+  mostly see-through is left as it is, so art can lie over a photo's edge. It turns away, with the reason:
+  the guide still showing, the other template's boxes, the wrong shape, too small, too big, an .ai / .svg /
+  .psd / .pdf. After that it's the same as ADD MY DESIGN: a preview, a name, and MY DESIGNS.
+  The files are made by `system/make_templates.py` (needs `pip install psd-tools fonttools`, not on a
+  booth) into `web/templates/`; `python3 system/test_templates.py` tries all of it on the booth's own code.
 - **Deleting an added design.** "Delete this design" under it on the page, or DELETE (tap twice) in its
   close-up in DESIGNS on the booth, moves it to **Recently deleted** (`~/my-designs/uploads/.trash/`): off
   every list, but kept. It stays there until someone restores it (RESTORE; a name taken meanwhile gets

@@ -90,16 +90,21 @@
   #promptText { display:none; margin:12px 0 0; padding:10px; max-height:300px; overflow:auto; background:#080808; border:1px solid #333;
     border-radius:6px; color:#d8d8d4; font:12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space:pre-wrap; overflow-wrap:anywhere;
     user-select:text; -webkit-user-select:text; }
-  #upResults > div { margin-top:10px; padding:9px 10px; border-radius:6px; background:#1e1f20; font-size:16px; border-left:4px solid #8f9192; overflow-wrap:anywhere; }
-  #upResults div.offer { border-left-color:#d9dad8; }
-  #upResults .offer img { display:block; max-width:100%; max-height:420px; width:auto; height:auto; margin:8px auto; border-radius:3px; }
-  #upResults .offer span { display:block; color:var(--dim); font-size:15px; }
-  #upResults .offer input { display:block; width:100%; margin-top:8px; padding:11px 10px; border-radius:6px; border:1px solid #8f9192; background:#080808;
+  #tpl .files a { color:var(--text); }
+  #tplZip { flex-basis:100% !important; text-align:center; text-decoration:none; }
+  #tpl .files { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; margin-top:12px; font-size:16px; align-items:baseline; }
+  #tpl .files span { color:var(--dim); }
+  #tpl .files a { display:inline-block; padding:6px 0; margin-right:14px; }
+  .upResults > div { margin-top:10px; padding:9px 10px; border-radius:6px; background:#1e1f20; font-size:16px; border-left:4px solid #8f9192; overflow-wrap:anywhere; }
+  .upResults div.offer { border-left-color:#d9dad8; }
+  .upResults .offer img { display:block; max-width:100%; max-height:420px; width:auto; height:auto; margin:8px auto; border-radius:3px; }
+  .upResults .offer span { display:block; color:var(--dim); font-size:15px; }
+  .upResults .offer input { display:block; width:100%; margin-top:8px; padding:11px 10px; border-radius:6px; border:1px solid #8f9192; background:#080808;
     color:var(--text); font:inherit; font-size:18px; }
-  #upResults .offer .bar { background:none; border:0; padding:0; margin-top:10px; }
-  #upResults div.bad { border-left-color:var(--red); color:#ffd2d3; background:#2a1516; }
-  #upResults div.bad b { color:#ff8e91; }
-  #upResults b { display:block; letter-spacing:.05em; text-transform:uppercase; }
+  .upResults .offer .bar { background:none; border:0; padding:0; margin-top:10px; }
+  .upResults div.bad { border-left-color:var(--red); color:#ffd2d3; background:#2a1516; }
+  .upResults div.bad b { color:#ff8e91; }
+  .upResults b { display:block; letter-spacing:.05em; text-transform:uppercase; }
   /* Mix 2 strips: a red-edged note while the 2nd strip is being made */
   #mixBar { margin-top:8px; display:none; }
   #mixNote { display:none; margin:6px 0 12px; padding:10px 12px; border-radius:7px; background:#1e1f20; border-left:4px solid var(--red); font-size:16px; }
@@ -168,7 +173,29 @@
         <button class="btn ok" id="addDesign">Add my design</button>
       </div>
       <pre id="promptText"></pre>
-      <div id="upResults"></div>
+      <div id="upResults" class="upResults"></div>
+    </div></div>
+    <div class="panel" id="tpl"><div>
+      <div class="step">Design it yourself</div>
+      <p>Use Illustrator, Photoshop or any design app? Start from a photo strip template.</p>
+      <ol>
+        <li>Download the templates. The steps are in there too, as a PDF.</li>
+        <li>Illustrator: open the SVG, lock its layer (the guide), and design on a new layer below it. Backgrounds can run behind the photo boxes: the booth cuts them out.</li>
+        <li>Hide the guide layer. Export As, PNG, Use Artboards, Resolution: Screen (72 ppi). That makes 1200 x 3600 pixels.</li>
+        <li>Come back here and upload the PNG with the button for your template. Check it, name it, add it.</li>
+      </ol>
+      <p class="note">This WiFi has no internet, but the downloads work: they come from the booth.</p>
+      <div class="bar">
+        <a class="btn go" id="tplZip" href="/templates.zip" download="snapbox-templates.zip">Download templates</a>
+        <button class="btn ok" data-tpl="strip-3">Upload 3-photo strip</button>
+        <button class="btn ok" data-tpl="strip-4">Upload 4-photo strip</button>
+      </div>
+      <div class="files">
+        <span>3 photos</span><div><a href="/templates/snapbox-3-photo-strip.svg" download>Illustrator (SVG)</a><a href="/templates/snapbox-3-photo-strip.psd" download>Photoshop (PSD)</a><a href="/templates/snapbox-3-photo-strip.png" download>PNG</a></div>
+        <span>4 photos</span><div><a href="/templates/snapbox-4-photo-strip.svg" download>Illustrator (SVG)</a><a href="/templates/snapbox-4-photo-strip.psd" download>Photoshop (PSD)</a><a href="/templates/snapbox-4-photo-strip.png" download>PNG</a></div>
+        <span>Steps</span><div><a href="/templates/snapbox-template-steps.pdf" download>PDF</a></div>
+      </div>
+      <div id="tplResults" class="upResults"></div>
     </div></div>
     <div class="panel" id="trash"><div>
       <div class="step" id="trashTitle">Recently deleted</div>
@@ -206,6 +233,7 @@
 <div id="msg"><div><span id="msgText"></span><i></i><button class="btn go" id="msgOk">OK</button></div></div>
 <input type="file" id="file" accept="image/*" multiple hidden>
 <input type="file" id="designFiles" accept="image/png,.png,.json,application/json,.zip,application/zip" multiple hidden>
+<input type="file" id="tplFile" accept="image/png,image/jpeg,.png,.jpg,.jpeg" hidden>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -570,16 +598,18 @@ const readFile = f => new Promise((ok, bad) => {
 });
 const stem = n => n.replace(/\.[^.]+$/, "").toLowerCase();
 
+let upBox = $("upResults");   // where answers go: under the button that was used
+
 function upNote(title, text, bad) {
   const d = document.createElement("div"); if (bad) d.className = "bad";
   const b = document.createElement("b"); b.textContent = title; d.append(b, document.createTextNode(text));
-  $("upResults").appendChild(d);
+  upBox.appendChild(d);
 }
 
 // A design the booth turned away: said out loud (a pop-up) and left on the page, with the reason.
 function refused(file, why) {
   upNote("Not added: " + file, why, true);
-  $("upResults").lastChild.scrollIntoView({block: "center"});
+  upBox.lastChild.scrollIntoView({block: "center"});
   say("Not added. " + why);
 }
 
@@ -600,7 +630,7 @@ $("addDesign").onclick = () => $("designFiles").click();
 $("designFiles").onchange = async e => {
   const files = [...e.target.files]; e.target.value = "";
   if (!files.length) return;
-  $("upResults").innerHTML = "";
+  upBox = $("upResults"); upBox.innerHTML = "";
   const isJson = f => /\.json$/i.test(f.name), isPic = f => /\.png$/i.test(f.name) || (f.type || "").startsWith("image/");
   const pics = files.filter(f => !isJson(f) && isPic(f)), jsons = files.filter(isJson);
   for (const f of files) if (!pics.includes(f) && !jsons.includes(f)) upNote("Not added: " + f.name, /\.zip$/i.test(f.name)
@@ -626,6 +656,26 @@ $("designFiles").onchange = async e => {
   $("addDesign").disabled = false; $("addDesign").textContent = "Add my design";
 };
 
+// A strip made from one of the templates: the booth knows its photo boxes and cuts them out itself.
+let tplKind = "", tplName = "";
+for (const b of document.querySelectorAll("[data-tpl]")) b.onclick = () => { tplKind = b.dataset.tpl; tplName = b.textContent; $("tplFile").click(); };
+$("tplFile").onchange = async e => {
+  const file = e.target.files[0], which = tplKind; e.target.value = "";
+  if (!file) return;
+  upBox = $("tplResults"); upBox.innerHTML = "";
+  if (!/\.(png|jpe?g)$/i.test(file.name) && !/^image\/(png|jpeg)$/.test(file.type || "")) {
+    refused(file.name, "The booth can't open that kind of file. Export the design as a PNG and upload that."); return; }
+  if (file.size > 25 * 1024 * 1024) { refused(file.name, "It's over 25 MB. Export it at 1200 x 3600 pixels (Resolution: Screen, 72 ppi)."); return; }
+  const buttons = [...document.querySelectorAll("[data-tpl]")], mine = buttons.find(b => b.dataset.tpl === which);
+  buttons.forEach(b => { b.disabled = true; }); mine.textContent = "Checking…";
+  try {
+    const body = {file: file.name, png: await readFile(file), template: which};
+    const out = await post("/api/design", {...body, check: true});
+    if (out.ok) { offer(file.name, body, out); upBox.lastChild.scrollIntoView({block: "start"}); } else refused(file.name, out.message);
+  } catch (err) { refused(file.name, "The booth didn't answer. Are you still on its WiFi?"); }
+  buttons.forEach(b => { b.disabled = false; }); mine.textContent = tplName;
+};
+
 // What the booth found in a design, before it's added: its photo boxes numbered, a name to give it.
 function offer(file, body, found) {
   const card = document.createElement("div"); card.className = "offer";
@@ -638,6 +688,7 @@ function offer(file, body, found) {
   const skip = document.createElement("button"); skip.className = "btn"; skip.textContent = "Don't add";
   skip.onclick = () => card.remove();
   add.onclick = async () => {
+    upBox = card.parentElement;
     add.disabled = skip.disabled = true; add.textContent = "Adding…";
     try {
       const out = await post("/api/design", {...body, name: name.value});
@@ -649,7 +700,7 @@ function offer(file, body, found) {
       else upNote("Almost there", "The booth is busy right now. Your design will show up here when it's free: reload this page in a minute.", false);
     } catch (err) { add.disabled = skip.disabled = false; add.textContent = "Add to the booth"; say("Couldn't reach the booth. Are you still on its WiFi?"); }
   };
-  row.append(skip, add); card.append(b, img, hint, name, row); $("upResults").appendChild(card);
+  row.append(skip, add); card.append(b, img, hint, name, row); upBox.appendChild(card);
 }
 
 async function post(path, data) {
