@@ -243,6 +243,7 @@ const FX_TABS = [["colour", "Colour"], ["stamp", "Date stamp"], ["leaks", "Light
 const FX_NONE = {colour: "normal", stamp: false, leaks: 0, spots: 0, lines: 0};
 let designs = [], layout = "strip", count = 0, cat = "", design = null, slots = [], target = null, busy = false;
 let shown = [], effects = null, fx = {...FX_NONE}, fxTab = null;
+let listAt = 0;  // how far down the list of designs was when one was opened: BACK returns there
 let mixFirst = null;  // Mix 2 strips: {strip, name} of the 1st, saved on the booth, while the 2nd is made
 const cap = t => t.charAt(0) + t.slice(1).toLowerCase();
 const title = d => d.name.includes(":") ? d.name.split(":").slice(1).join(":").trim() : d.name;
@@ -321,6 +322,7 @@ function showPicker() {
 }
 
 function openDesign(d) {
+  if (!design) listAt = window.scrollY;
   const old = slots.map(s => s.photo).filter(Boolean);  // photos carry over to the new design
   design = d;
   slots.forEach(s => { clearTimeout(s.timer); s.token = -1; });
@@ -760,7 +762,7 @@ $("remove").onclick = async () => {
   } catch (e) { say("Couldn't reach the booth. Are you still on its WiFi?"); }
 };
 
-$("back").onclick = showPicker;
+$("back").onclick = () => { showPicker(); window.scrollTo(0, listAt); };
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 $("add").onclick = () => { target = null; $("file").multiple = true; $("file").click(); };

@@ -1020,7 +1020,20 @@ def _find_designs():
     return found, kinds
 
 
+def _follow_moved_favourites():
+    """A starred shared design that now lives in this booth's gifts stays starred."""
+    for n, ident in enumerate(settings["favourites"]):
+        old = Path.home() / ident
+        if FRAME_DIR in old.parents and old not in _frame_kinds:
+            tail = old.relative_to(FRAME_DIR).parts
+            new = [p for p in frames if GIFTS_DIR in p.parents and p.parts[-len(tail):] == tail
+                   and (len(tail) > 1 or _frame_kinds[p] == "strip")]
+            if len(new) == 1:
+                settings["favourites"][n] = design_id(new[0])
+
+
 frames, _frame_kinds = _find_designs()
+_follow_moved_favourites()
 current_frame_index = 0
 _designs_stale = False  # a design went missing or broke: look again right away
 print(f"{len(frames)} designs (booth: {BOOTH_NAME or 'not set up, so every gift'}; "
@@ -6812,6 +6825,7 @@ _thumb_fits = {}     # (path, PNG mtime, w, h) -> it at the size shown
 _thumb_thread = None
 # The close-up: a tap on a design in DESIGNS shows it big, to drag around and zoom, before using it.
 designs_inspect = None   # the design being looked at (its path), or None for the page of pictures
+_designs_per_page = 1    # how many pictures a page of DESIGNS holds (worked out when drawn)
 _inspect_zoom = 0        # which of _inspect_scales
 _inspect_at = [0.5, 0.0]  # where the view is, 0-1 across and down what there is to scroll
 _inspect_view = None     # the picture's area on screen: drags that start inside it move the picture
@@ -7080,17 +7094,21 @@ def inspect_design(path):
 
 
 def inspect_close():
-    global designs_inspect, designs_page, _inspect_full
+    """BACK: the page of pictures it was opened from (or, after the arrows, the page of the design
+    just looked at)."""
+    global designs_inspect, _inspect_full
     designs_inspect, _inspect_full = None, (None, None)
     _inspect_fits.clear()
-    designs_page = -1  # back on the page with the design in use
 
 
 def inspect_step(step):
-    """The design before or after this one, in the order of the pages."""
+    """The design before or after this one, in the order of the pages. BACK then goes to its page."""
+    global designs_page
     shown = [frames[i] for i in _designs_shown()]
     if designs_inspect in shown and len(shown) > 1:
-        inspect_design(shown[(shown.index(designs_inspect) + step) % len(shown)])
+        at = (shown.index(designs_inspect) + step) % len(shown)
+        inspect_design(shown[at])
+        designs_page = at // _designs_per_page
 
 
 def inspect_zoom_step():
@@ -7374,7 +7392,7 @@ def _designs_grid(kind, w, h, gap):
 
 
 def render_designs_view(img, area, buttons):
-    global designs_page
+    global designs_page, _designs_per_page
     if designs_inspect is not None:
         if designs_inspect in frames:
             render_design_inspect(img, area, buttons)
@@ -7413,7 +7431,7 @@ def render_designs_view(img, area, buttons):
     # The pictures.
     gx0, gy0, gx1, gy1 = x0, y0 + bar_h + gap, x1, y1 - foot_h - gap
     cols, rows, tw, th = _designs_grid(designs_kind, gx1 - gx0, gy1 - gy0, gap)
-    per_page = cols * rows
+    per_page = _designs_per_page = cols * rows
     pages = max(1, -(-len(shown) // per_page))
     if designs_page < 0:
         designs_page = shown.index(current_frame_index) // per_page if current_frame_index in shown else 0

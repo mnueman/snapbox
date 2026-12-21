@@ -16,13 +16,17 @@ STRIP_GIFTS = {**{n: f"{ATKINSONS}/wedding" for n in range(12, 20)},
                **{n: f"{ATKINSONS}/hawaii" for n in range(37, 41)}}
 
 
-def sheet_gift(label):
-    """A BIG SHEET design's gift folder, from its name in sheets_landscape.py / sheets_portrait.py."""
+def sheet_gift(label, kind):
+    """A BIG SHEET design's gift folder, from its name in sheets_landscape.py /
+    sheets_portrait.py; kind: sheet or portrait."""
     if label.startswith("The Atkinsons"):
         return f"{ATKINSONS}/wedding"
     if label.startswith("Army"):
         return f"{ATKINSONS}/army"
     if "Hawaii" in label or label.startswith("Aloha"):
+        return f"{ATKINSONS}/hawaii"
+    # These say Honolulu or Hawaii in the picture (the portrait Air Mail doesn't: it's shared).
+    if label in ("Passport", "Cabinet Card", "Postcard: The Back") or (label, kind) == ("Postcard: Air Mail", "sheet"):
         return f"{ATKINSONS}/hawaii"
     return None
 

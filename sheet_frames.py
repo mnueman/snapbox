@@ -23,7 +23,7 @@ def build(kind, numbers=None):
     if numbers is None:
         # A full rebuild: clear old designs so removed or renumbered ones don't linger (only in
         # the folders these designs go to, so nothing made by hand elsewhere is touched).
-        for folder in sorted({design_folder(sheet_gift(label), folder_kind) for label, _ in designs}):
+        for folder in sorted({design_folder(sheet_gift(label, folder_kind), folder_kind) for label, _ in designs}):
             if os.path.isdir(folder):
                 for f in os.listdir(folder):
                     if f.startswith(prefix) and f.endswith((".png", ".json")):
@@ -31,7 +31,7 @@ def build(kind, numbers=None):
     for n, (label, fn) in enumerate(designs, 1):
         if numbers and n not in numbers:
             continue
-        folder = design_folder(sheet_gift(label), folder_kind)
+        folder = design_folder(sheet_gift(label, folder_kind), folder_kind)
         os.makedirs(folder, exist_ok=True)
         img, slots, extra = fn()
         img.save(os.path.join(folder, f"{prefix}{n}.png"))
