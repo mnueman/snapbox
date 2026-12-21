@@ -6619,10 +6619,29 @@ def _booth_version():
 BOOTH_VERSION = _booth_version()
 
 
+def _slim_updates():
+    """Updates bring only the files this booth shows. Without this git downloads every person's
+    gifts (hundreds of MB), more than a booth's WiFi manages before the check gives up. Also clears
+    out the half-downloads that checks which gave up left behind."""
+    for key, value in (("promisor", "true"), ("partialclonefilter", "blob:none")):
+        name = f"remote.{UPDATE_REMOTE}.{key}"
+        if _git("config", "--get", name).stdout.strip() != value:
+            _git("config", name, value)
+    for old in (BASE / ".git" / "objects" / "pack").glob("tmp_pack_*"):
+        try:
+            if time.time() - old.stat().st_mtime > 3600:
+                old.unlink()
+                print(f"Removed a half-finished download: {old.name}")
+        except OSError:
+            pass
+
+
 def _update_check_worker(announce):
     global update_state, update_info, update_error, _update_announced, _update_announce_pending
     try:
-        result = _git("fetch", "--quiet", UPDATE_REMOTE, UPDATE_BRANCH, timeout=90)
+        _slim_updates()
+        # A stalled download gives up by itself (http.lowSpeedTime); a slow one gets time to finish.
+        result = _git("fetch", "--quiet", UPDATE_REMOTE, UPDATE_BRANCH, timeout=600)
         if result.returncode != 0:
             print(f"Update check failed: {result.stderr.strip()}")
             update_error = "COULDN'T REACH GITHUB; CHECK WIFI"
@@ -6689,7 +6708,7 @@ def tick_updates():
     global _update_next_check, _update_next_result_poll, _update_announce_pending
     global update_last_result, update_state
     now = time.monotonic()
-    if update_state == "installing" and now - _update_install_started > 900:
+    if update_state == "installing" and now - _update_install_started > 2400:
         # The updater restarts the app when it works; still here = it didn't. Without this the
         # booth would count as busy forever: no auto shut-down, no screen sleep.
         print("The updater never finished; back to normal.")

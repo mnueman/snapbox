@@ -45,12 +45,12 @@ def log(msg):
     print(msg, flush=True)
 
 
-def git(*args, check=True):
+def git(*args, check=True, timeout=180):
     # As admin, so files keep their owner and git uses admin's credentials.
     result = subprocess.run(
         ["runuser", "-u", USER, "--", "env", f"HOME=/home/{USER}", "GIT_TERMINAL_PROMPT=0",
          "git", "-C", str(REPO), *args],
-        capture_output=True, text=True, timeout=180)
+        capture_output=True, text=True, timeout=timeout)
     if check and result.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
     return result.stdout.strip()
@@ -168,7 +168,7 @@ def installed_problem():
 
 def switch_to(sha):
     # Sparse checkout (system/gifts.py): only this booth's person's gifts are checked out.
-    git("checkout", "--quiet", "--force", "--detach", sha)
+    git("checkout", "--quiet", "--force", "--detach", sha, timeout=900)  # downloads its designs too
     os.sync()
     # The service, sudoers and polkit files of that version.
     run = subprocess.run(["sh", str(REPO / "system" / "install.sh")],
@@ -207,7 +207,10 @@ def update(branch):
 
     log(f"Fetching {branch}...")
     try:
-        git("fetch", "--quiet", REMOTE, branch)
+        # Only the files this booth shows are downloaded, not every person's gifts.
+        git("config", f"remote.{REMOTE}.promisor", "true")
+        git("config", f"remote.{REMOTE}.partialclonefilter", "blob:none")
+        git("fetch", "--quiet", REMOTE, branch, timeout=600)
     except (RuntimeError, subprocess.TimeoutExpired) as e:  # no internet, or too slow to finish
         log(str(e))
         result(False, "COULDN'T REACH GITHUB; CHECK WIFI")
