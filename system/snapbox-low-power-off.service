@@ -1,0 +1,17 @@
+[Unit]
+Description=Once: make a booth that is shut down stop draining its battery
+# Left by the script when there's nothing more to do.
+ConditionPathExists=!/var/lib/snapbox/low-power-off.done
+# Raspberry Pi's own bootloader updates run at start-up too: never both at once.
+After=rpi-eeprom-update.service photobooth-update-recover.service
+# Nobody can use the booth, or shut it down, while the chip is being written.
+Before=photobooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/snapbox-low-power-off
+# Usually seconds. The tool it runs gives up by itself after 3 minutes; never cut it short.
+TimeoutStartSec=6min
+
+[Install]
+WantedBy=multi-user.target

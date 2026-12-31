@@ -242,6 +242,12 @@ Layers that keep it running:
 - If the camera isn't detected the screen says "CAMERA NOT FOUND - check the cable" and keeps retrying.
 - A damaged frame file is skipped instead of crashing; only the 4 most recent frames are kept in memory.
 - Raw captures left by an interrupted strip are cleared at startup.
+- Shutting down really cuts the power. A Pi 5 otherwise keeps drawing about 1.4 W and empties a power bank in
+  about a day. The setting (`POWER_OFF_ON_HALT=1`) is in the board's bootloader, so `snapbox-low-power-off`
+  writes it once, at the first start after an update or a new setup: that start takes about a minute longer
+  and the booth restarts by itself. To see how it went: `cat /var/lib/snapbox/low-power-off.done` or
+  `journalctl -u snapbox-low-power-off`. A booth that is off draws so little that a power bank may go to
+  sleep: switch the bank on (or off and on) to start the booth.
 - Logs survive reboots (capped at 50 MB): `journalctl -u photobooth -b -1` shows the previous boot.
 
 ## Handbook for the people a booth is given to

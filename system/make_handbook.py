@@ -222,7 +222,8 @@ PAGES = [
         ("table", [
             ("The screen is sideways", "Press the big button 5 times, until it is right."),
             ("The screen is black", "It went to sleep or switched itself off. Tap it or press the "
-                                    "button; if nothing happens, plug it in and wait half a minute."),
+                                    "button; if nothing happens, switch its power bank off and on (or "
+                                    "plug it in) and wait half a minute."),
             ("The phone page will not open", "The phone must be on the booth's WiFi network, and the "
                                              "address is 10.42.0.1:8080 (typed in the address bar, "
                                              "not in a search box)."),
