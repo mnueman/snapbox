@@ -9,9 +9,10 @@ Before=photobooth.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/snapbox-low-power-off
-# Usually seconds. The tool it runs gives up by itself after 3 minutes; never cut it short.
-TimeoutStartSec=6min
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/snapbox-low-power-off
+# Takes a few seconds. These are far longer, so that nothing ever cuts it short.
+TimeoutStartSec=10min
+TimeoutStopSec=5min
 
 [Install]
 WantedBy=multi-user.target

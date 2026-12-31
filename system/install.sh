@@ -61,7 +61,7 @@ put 0755 snapbox-wifi-nosteer.sh "$D/usr/local/sbin/snapbox-wifi-nosteer"
 put 0644 snapbox-wifi-nosteer.service "$D/etc/systemd/system/snapbox-wifi-nosteer.service"
 put 0755 snapbox-wifi-nosteer.dispatcher "$D/etc/NetworkManager/dispatcher.d/40-snapbox-wifi-nosteer"
 # Once, at the next start: a booth that is shut down stops drawing power (see the script).
-put 0755 snapbox-low-power-off.sh "$D/usr/local/sbin/snapbox-low-power-off"
+put 0755 snapbox-low-power-off.py "$D/usr/local/sbin/snapbox-low-power-off"
 put 0644 snapbox-low-power-off.service "$D/etc/systemd/system/snapbox-low-power-off.service"
 # BOOTH tab > COMMAND LINE: lets the app hand the screen over to a text login (snapbox-console.sh).
 put 0755 snapbox-console.sh "$D/usr/local/sbin/snapbox-console"

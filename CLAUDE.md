@@ -122,7 +122,7 @@ git.
 
 Pi 5; IMX708 camera on CAM/DISP 0; 2.8" DSI touchscreen (native portrait 480x640, mounted landscape) on
 CAM/DISP 1; shutter button GPIO 26. GPIO 16 must stay unused (Geekworm X1200 UPS: fuel gauge I2C 0x36,
-power-loss detect GPIO 6). `snapbox-low-power-off.sh` changes the bootloader's settings (once, at start-up);
+power-loss detect GPIO 6). `snapbox-low-power-off.py` changes the bootloader's settings (once, at start-up);
 read its header before touching it: a mistake there can leave a gifted booth that doesn't start, and only
-a rescue SD card fixes that. Printer: Canon SELPHY CP1500, 4x6. Before a booth is given away, log out of
+a rescue SD card fixes that. It must never write anything but the settings' own 4 KB block. Printer: Canon SELPHY CP1500, 4x6. Before a booth is given away, log out of
 any GitHub account on it (`gh auth logout`).
